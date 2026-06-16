@@ -26,13 +26,18 @@ builder.Services.AddSingleton<KafkaProducer>();
 builder.Services.AddHostedService<PriceResultsConsumer>();
 
 // ── Parsers ──────────────────────────────────────────────────────────────────
-builder.Services.AddScoped<IStoreParser, OnlinerParser>();
-builder.Services.AddScoped<IStoreParser, VekParser>();
+// OnlinerParser and VekParser are handled by dedicated microservices via Kafka
 builder.Services.AddScoped<IStoreParser, KufarParser>();
 
 // ── Application services ─────────────────────────────────────────────────────
 builder.Services.AddScoped<ParserDispatchService>();
 builder.Services.AddScoped<IngestorService>();
+builder.Services.AddHttpClient<ProductMatchingService>(client =>
+{
+    client.DefaultRequestHeaders.UserAgent.ParseAdd(
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0");
+    client.Timeout = TimeSpan.FromSeconds(8);
+});
 
 // ── Quartz scheduler ─────────────────────────────────────────────────────────
 builder.Services.AddQuartz(q =>

@@ -1,3 +1,5 @@
 <Solution>
   <Project Path="SmartPrice.Api/SmartPrice.Api.csproj" />
+  <Project Path="SmartPrice.VekParser/SmartPrice.VekParser.csproj" />
+  <Project Path="SmartPrice.OnlinerParser/SmartPrice.OnlinerParser.csproj" />
 </Solution>

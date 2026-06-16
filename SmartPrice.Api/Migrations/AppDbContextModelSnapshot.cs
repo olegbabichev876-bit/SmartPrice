@@ -64,6 +64,9 @@ namespace SmartPrice.Api.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<Guid?>("ProductGroupId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Store")
                         .IsRequired()
                         .HasColumnType("text");

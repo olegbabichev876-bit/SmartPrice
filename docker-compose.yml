@@ -1,5 +1,7 @@
 services:
 
+  # ── Infrastructure ─────────────────────────────────────────────────────────
+
   postgres:
     image: postgres:16-alpine
     container_name: smartprice-postgres
@@ -14,7 +16,8 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U smartprice"]
       interval: 5s
-      retries: 5
+      timeout: 5s
+      retries: 10
 
   redis:
     image: redis:7-alpine
@@ -26,7 +29,8 @@ services:
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
-      retries: 5
+      timeout: 5s
+      retries: 10
 
   zookeeper:
     image: confluentinc/cp-zookeeper:7.6.1
@@ -38,19 +42,84 @@ services:
   kafka:
     image: confluentinc/cp-kafka:7.6.1
     container_name: smartprice-kafka
-    depends_on: [zookeeper]
+    depends_on:
+      - zookeeper
     ports:
-      - "9092:9092"
+      - "9092:9092"   # host access
     environment:
       KAFKA_BROKER_ID:                        1
       KAFKA_ZOOKEEPER_CONNECT:               zookeeper:2181
-      KAFKA_ADVERTISED_LISTENERS:            PLAINTEXT://localhost:9092
+      # Two listeners: PLAINTEXT for inter-container, PLAINTEXT_HOST for host machine
+      KAFKA_LISTENERS:                       PLAINTEXT://0.0.0.0:29092,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS:            PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME:     PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE:        "true"
     healthcheck:
-      test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:9092 --list"]
+      test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:29092 --list"]
       interval: 10s
-      retries: 10
+      timeout: 10s
+      start_period: 30s
+      retries: 15
+
+  # ── Application services ───────────────────────────────────────────────────
+
+  api:
+    build:
+      context: .
+      dockerfile: SmartPrice.Api/Dockerfile
+    image: smartprice-api
+    container_name: smartprice-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    ports:
+      - "5158:8080"
+    environment:
+      ASPNETCORE_HTTP_PORTS:       "8080"
+      ASPNETCORE_ENVIRONMENT:      Production
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=smartprice;Username=smartprice;Password=smartprice"
+      Redis__ConnectionString:     redis:6379
+      Kafka__BootstrapServers:     kafka:29092
+      Cors__AllowedOrigin:         http://localhost:5173
+    restart: on-failure
+
+  vekparser:
+    build:
+      context: .
+      dockerfile: SmartPrice.VekParser/Dockerfile
+    image: smartprice-vekparser
+    container_name: smartprice-vekparser
+    depends_on:
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      Kafka__BootstrapServers: kafka:29092
+      Redis__ConnectionString: redis:6379
+    restart: on-failure
+
+  onliner-parser:
+    build:
+      context: .
+      dockerfile: SmartPrice.OnlinerParser/Dockerfile
+    image: smartprice-onliner-parser
+    container_name: smartprice-onliner-parser
+    depends_on:
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      Kafka__BootstrapServers: kafka:29092
+      Redis__ConnectionString: redis:6379
+    restart: on-failure
 
 volumes:
   postgres-data:

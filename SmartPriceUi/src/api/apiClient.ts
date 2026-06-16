@@ -15,6 +15,13 @@ export interface ApiItem {
   store: "onliner" | "21vek" | "kufar";
   createdAt: string;
   currentPrice: number | null;
+  productGroupId?: string;
+}
+
+export interface AddItemResponse {
+  original: number;
+  linked?: number;
+  groupId: string;
 }
 
 export interface ApiPricePoint {
@@ -33,7 +40,7 @@ export interface AddItemPayload {
 
 export const itemsApi = {
   getAll:     ()          => api.get<ApiItem[]>("/api/items").then(r => r.data),
-  add:        (body: AddItemPayload) => api.post<ApiItem>("/api/items", body).then(r => r.data),
+  add:        (body: AddItemPayload) => api.post<AddItemResponse>("/api/items", body).then(r => r.data),
   remove:     (id: number)           => api.delete(`/api/items/${id}`),
   getHistory: (id: number, days = 90) =>
     api.get<ApiPricePoint[]>(`/api/items/${id}/history?days=${days}`).then(r => r.data),

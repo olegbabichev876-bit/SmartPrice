@@ -41,6 +41,17 @@ public sealed class ParserDispatchService(
             }
 
             var store = item.Store.ToString().Replace("VekDvadtsetOdin", "21vek").ToLower();
+
+            // 21vek and onliner are handled by their dedicated microservices via Kafka
+            if (store is "21vek" or "onliner")
+            {
+                await kafka.PublishAsync(
+                    KafkaTopics.ParseRequests,
+                    item.Id.ToString(),
+                    new ParseRequest(item.Id, item.Url, store));
+                return;
+            }
+
             if (!_parsers.TryGetValue(store, out var parser))
             {
                 logger.LogWarning("No parser for store {Store}", store);
