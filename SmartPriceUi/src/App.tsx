@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./styles/tracker.css";
 import PriceTracker from "./pages/PriceTracker";
 import PriceComparison from "./pages/PriceComparison";
+import LoginPage from "./pages/LoginPage";
+import { authApi } from "./api/authApi";
 
 type Tab = "tracker" | "comparison";
 
@@ -11,13 +13,27 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>("tracker");
+  const [tab, setTab]       = useState<Tab>("tracker");
+  const [authed, setAuthed] = useState<boolean | null>(null); // null = loading
+
+  useEffect(() => {
+    authApi.me()
+      .then(() => setAuthed(true))
+      .catch(() => setAuthed(false));
+  }, []);
+
+  async function logout() {
+    await authApi.logout().catch(() => {});
+    setAuthed(false);
+  }
+
+  if (authed === null) return null; // brief auth check, no flash
+  if (!authed) return <LoginPage onLogin={() => setAuthed(true)} />;
 
   return (
     <>
-      {/* Табы всегда видны независимо от состояния страниц */}
       <nav className="app-tabs">
-        {TABS.map((t) => (
+        {TABS.map(t => (
           <button
             key={t.key}
             className={tab === t.key ? "on" : ""}
@@ -26,6 +42,7 @@ export default function App() {
             {t.label}
           </button>
         ))}
+        <button className="app-logout" onClick={logout}>Выйти</button>
       </nav>
 
       <div className="app-content">

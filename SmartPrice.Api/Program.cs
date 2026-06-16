@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using Quartz;
 using StackExchange.Redis;
 using SmartPrice.Api.Application.Scheduler;
@@ -8,6 +10,7 @@ using SmartPrice.Api.Infrastructure.Kafka;
 using SmartPrice.Api.Infrastructure.Parsers;
 using SmartPrice.Api.Infrastructure.Persistence;
 using SmartPrice.Api.Infrastructure.Redis;
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 var cfg = builder.Configuration;
@@ -33,6 +36,7 @@ builder.Services.AddScoped<IStoreParser, KufarParser>();
 // ── Application services ─────────────────────────────────────────────────────
 builder.Services.AddScoped<ParserDispatchService>();
 builder.Services.AddScoped<IngestorService>();
+builder.Services.AddScoped<AuthService>();
 
 // ── Quartz scheduler ─────────────────────────────────────────────────────────
 builder.Services.AddQuartz(q =>
@@ -45,6 +49,42 @@ builder.Services.AddQuartz(q =>
         .StartNow());
 });
 builder.Services.AddQuartzHostedService(opt => opt.WaitForJobsToComplete = true);
+
+// ── Auth ──────────────────────────────────────────────────────────────────────
+var jwtSecret = cfg["Jwt:Secret"] ?? throw new InvalidOperationException("Jwt:Secret is not configured");
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(opt =>
+    {
+        opt.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer           = true,
+            ValidateAudience         = true,
+            ValidateLifetime         = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer              = cfg["Jwt:Issuer"],
+            ValidAudience            = cfg["Jwt:Audience"],
+            IssuerSigningKey         = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret))
+        };
+        // Read JWT from HttpOnly cookie (primary) or query string (SignalR WS fallback)
+        opt.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = ctx =>
+            {
+                if (ctx.Request.Cookies.TryGetValue("sp_jwt", out var cookieToken))
+                {
+                    ctx.Token = cookieToken;
+                    return Task.CompletedTask;
+                }
+                var qs = ctx.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(qs) &&
+                    ctx.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                    ctx.Token = qs;
+                return Task.CompletedTask;
+            }
+        };
+    });
+builder.Services.AddAuthorization();
 
 // ── SignalR ───────────────────────────────────────────────────────────────────
 builder.Services.AddSignalR();
@@ -74,6 +114,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 
 app.UseCors();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHub<PriceHub>("/hubs/price");
