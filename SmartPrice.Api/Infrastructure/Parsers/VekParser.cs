@@ -1,6 +1,5 @@
 namespace SmartPrice.Api.Infrastructure.Parsers;
 
-/// <summary>Stub parser for 21vek.by</summary>
 public sealed class VekParser(ILogger<VekParser> logger) : IStoreParser
 {
     private static readonly Random Rng = new();

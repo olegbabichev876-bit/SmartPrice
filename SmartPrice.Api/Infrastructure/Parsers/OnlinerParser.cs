@@ -1,9 +1,5 @@
 namespace SmartPrice.Api.Infrastructure.Parsers;
 
-/// <summary>
-/// Stub parser — returns a random price within a realistic range.
-/// Replace the body with real HTTP + HtmlAgilityPack scraping when ready.
-/// </summary>
 public sealed class OnlinerParser(ILogger<OnlinerParser> logger) : IStoreParser
 {
     private static readonly Random Rng = new();

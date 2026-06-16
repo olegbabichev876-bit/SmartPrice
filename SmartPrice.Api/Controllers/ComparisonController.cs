@@ -4,9 +4,7 @@ using SmartPrice.Api.Infrastructure.Persistence;
 
 namespace SmartPrice.Api.Controllers;
 
-[ApiController]
-[Route("api/[controller]")]
-public sealed class ComparisonController(AppDbContext db) : ControllerBase
+public sealed class ComparisonController(AppDbContext db) : ApiControllerBase
 {
     // GET /api/comparison?title=Samsung Galaxy S24&days=90
     [HttpGet]

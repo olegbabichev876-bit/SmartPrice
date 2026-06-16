@@ -6,9 +6,7 @@ using SmartPrice.Api.Infrastructure.Persistence;
 
 namespace SmartPrice.Api.Controllers;
 
-[ApiController]
-[Route("api/[controller]")]
-public sealed class ItemsController(AppDbContext db) : ControllerBase
+public sealed class ItemsController(AppDbContext db) : ApiControllerBase
 {
     // GET /api/items
     [HttpGet]

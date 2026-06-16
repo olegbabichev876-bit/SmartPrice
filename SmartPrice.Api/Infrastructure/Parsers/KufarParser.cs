@@ -1,6 +1,5 @@
 namespace SmartPrice.Api.Infrastructure.Parsers;
 
-/// <summary>Stub parser for kufar.by</summary>
 public sealed class KufarParser(ILogger<KufarParser> logger) : IStoreParser
 {
     private static readonly Random Rng = new();

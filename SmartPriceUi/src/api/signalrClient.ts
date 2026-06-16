@@ -1,13 +1,12 @@
 import * as signalR from "@microsoft/signalr";
 
-const BASE = import.meta.env.VITE_API_URL ?? "http://localhost:5000";
-
+// With Vite proxy the hub is same-origin → cookies are sent automatically.
 let connection: signalR.HubConnection | null = null;
 
 export function getPriceHub(): signalR.HubConnection {
   if (!connection) {
     connection = new signalR.HubConnectionBuilder()
-      .withUrl(`${BASE}/hubs/price`)
+      .withUrl("/hubs/price")
       .withAutomaticReconnect()
       .configureLogging(signalR.LogLevel.Warning)
       .build();
