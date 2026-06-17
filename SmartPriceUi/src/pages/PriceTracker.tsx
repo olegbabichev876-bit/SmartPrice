@@ -107,7 +107,7 @@ export default function PriceTracker() {
                     </span>
                   )}
                   <h2>{active.title}</h2>
-                  <a className="pt-url" href={`https://${active.url}`} target="_blank" rel="noreferrer">
+                  <a className="pt-url" href={active.url} target="_blank" rel="noreferrer">
                     {active.url} ↗
                   </a>
                 </div>

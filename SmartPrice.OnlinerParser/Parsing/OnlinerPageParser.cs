@@ -6,9 +6,9 @@ namespace SmartPrice.OnlinerParser.Parsing;
 
 public sealed partial class OnlinerPageParser(HttpClient http, ILogger<OnlinerPageParser> logger)
 {
-    // Onliner positions API: returns the minimum offer price across all shops
+    // Onliner shop positions API: returns individual shop offers sorted by price ascending
     private const string PositionsApiTemplate =
-        "https://catalog.onliner.by/sdapi/catalog.api/products/{0}/positions";
+        "https://shop.api.onliner.by/products/{0}/positions";
 
     public async Task<ParseResult> ParseAsync(string url, CancellationToken ct = default)
     {
@@ -49,18 +49,11 @@ public sealed partial class OnlinerPageParser(HttpClient http, ILogger<OnlinerPa
             if (!positions.TryGetProperty("primary", out var primary)) return null;
             if (primary.GetArrayLength() == 0) return null;
 
+            // Positions are sorted cheapest first; take price from the first offer
             var first = primary[0];
-
-            // Try price_min.amount
-            if (first.TryGetProperty("price_min", out var priceMin) &&
-                priceMin.TryGetProperty("amount", out var amount))
+            if (first.TryGetProperty("position_price", out var posPrice) &&
+                posPrice.TryGetProperty("amount", out var amount))
                 return ParseDecimal(amount.GetString());
-
-            // Try prices.price_min.amount (alternate schema)
-            if (first.TryGetProperty("prices", out var prices) &&
-                prices.TryGetProperty("price_min", out var pm) &&
-                pm.TryGetProperty("amount", out var amt))
-                return ParseDecimal(amt.GetString());
 
             return null;
         }

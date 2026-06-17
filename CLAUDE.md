@@ -11,3 +11,5 @@ SmartPrice is a price tracking application for Belarusian e-commerce stores (Onl
 @docs/claude-frontend.md
 
 @docs/claude-infrastructure.md
+
+@docs/claude-hooks.md

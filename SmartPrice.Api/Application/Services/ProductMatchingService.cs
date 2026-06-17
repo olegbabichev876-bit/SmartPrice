@@ -28,6 +28,26 @@ public sealed partial class ProductMatchingService(
             if (products.GetArrayLength() == 0) return null;
 
             var first = products[0];
+
+            // Prefer parent_key (canonical color-agnostic variant) over the specific
+            // color variant returned by the search, so we always link to a stable URL.
+            // Build URL from schema + manufacturer + parent_key when all three are present.
+            if (first.TryGetProperty("parent_key", out var parentKey) &&
+                first.TryGetProperty("schema", out var schema) &&
+                first.TryGetProperty("manufacturer", out var mfr) &&
+                schema.TryGetProperty("key", out var schemaKey) &&
+                mfr.TryGetProperty("key", out var mfrKey))
+            {
+                var pk = parentKey.GetString();
+                var sk = schemaKey.GetString();
+                var mk = mfrKey.GetString();
+                if (!string.IsNullOrEmpty(pk) && !string.IsNullOrEmpty(sk) && !string.IsNullOrEmpty(mk))
+                    return $"https://catalog.onliner.by/{sk}/{mk}/{pk}";
+            }
+
+            // html_url is the catalog page; url is the internal API endpoint
+            if (first.TryGetProperty("html_url", out var htmlUrl))
+                return htmlUrl.GetString();
             if (first.TryGetProperty("url", out var urlProp))
                 return urlProp.GetString();
         }
