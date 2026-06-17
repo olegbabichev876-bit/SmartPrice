@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { DAY, STORES } from "../constants/stores";
 import type { StoreKey } from "../types/tracker";
-import { fmt, fmtDate } from "../utils/priceUtils";
+import { fmt } from "../utils/priceUtils";
 import { api, itemsApi } from "../api/apiClient";
 
 interface ApiCompareItem {
@@ -97,7 +97,7 @@ export function useComparison() {
     }));
     const base = series[0]?.points ?? [];
     return base.map((pt, i) => {
-      const row: Record<string, number> = { t: pt.t };
+      const row: { t: number } & Record<string, number> = { t: pt.t };
       for (const s of series) row[s.store] = s.points[i]?.price ?? pt.price;
       return row;
     });
@@ -149,7 +149,7 @@ export function useComparison() {
 
   const savingsVerdict = useMemo(() => {
     if (!savings) return "";
-    const { cheapest, priciest, savingsNow, savingsPct } = savings;
+    const { cheapest, savingsNow, savingsPct } = savings;
     if (savingsPct >= 10)
       return `🟢 Разрыв значительный: ${fmt(savingsNow)} Br (${savingsPct.toFixed(1)}%). Берём у ${cheapest.name}.`;
     if (savingsPct >= 4)

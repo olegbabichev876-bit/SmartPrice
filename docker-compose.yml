@@ -86,7 +86,20 @@ services:
       ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=smartprice;Username=smartprice;Password=smartprice"
       Redis__ConnectionString:     redis:6379
       Kafka__BootstrapServers:     kafka:29092
+      # nginx proxies from port 5173 on host → CORS must allow it
       Cors__AllowedOrigin:         http://localhost:5173
+    restart: on-failure
+
+  ui:
+    build:
+      context: SmartPriceUi
+      dockerfile: Dockerfile
+    image: smartprice-ui
+    container_name: smartprice-ui
+    depends_on:
+      - api
+    ports:
+      - "5173:80"
     restart: on-failure
 
   vekparser:
