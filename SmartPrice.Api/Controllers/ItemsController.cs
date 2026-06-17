@@ -8,12 +8,10 @@ using SmartPrice.Api.Infrastructure.Persistence;
 
 namespace SmartPrice.Api.Controllers;
 
-[ApiController]
-[Route("api/[controller]")]
 public sealed class ItemsController(
     AppDbContext db,
     KafkaProducer kafka,
-    ProductMatchingService matching) : ControllerBase
+    ProductMatchingService matching) : ApiControllerBase
 {
     // GET /api/items
     [HttpGet]

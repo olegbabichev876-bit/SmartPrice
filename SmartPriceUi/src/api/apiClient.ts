@@ -1,8 +1,10 @@
 import axios from "axios";
 
-const BASE = import.meta.env.VITE_API_URL ?? "http://localhost:5000";
+// Empty base URL: Vite proxy routes /api/* → backend (dev).
+// In production set VITE_API_URL to the backend origin.
+const BASE = import.meta.env.VITE_API_URL ?? "";
 
-export const api = axios.create({ baseURL: BASE });
+export const api = axios.create({ baseURL: BASE, withCredentials: true });
 
 // ── Types matching the backend responses ──────────────────────────────────
 
