@@ -55,3 +55,33 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# Visual Studio IDE files
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.dtbcache.v2
+*.vsidx
+*.futdcache.v2
+*.wsuo
+*.rsuser
+.vscode/
+**/.vs/
+**/VSWorkspaceState.json
+**/slnx.sqlite
+**/DocumentLayout.json
+**/DocumentLayout.backup.json
+
+# JetBrains Rider
+.idea/
+*.iml
+
+# Node modules (frontend)
+SmartPriceUi/node_modules/
+SmartPriceUi/dist/
+SmartPriceUi/.env.local
+
+# Docker
+docker-compose.override.yml

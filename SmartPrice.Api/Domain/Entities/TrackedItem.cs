@@ -20,5 +20,8 @@ public class TrackedItem
 
     public bool IsActive { get; set; } = true;
 
+    // Groups the same physical product tracked across multiple stores
+    public Guid? ProductGroupId { get; set; }
+
     public ICollection<PriceSnapshot> Snapshots { get; set; } = [];
 }

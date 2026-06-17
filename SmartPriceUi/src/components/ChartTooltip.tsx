@@ -1,8 +1,10 @@
-import type { TooltipProps } from "recharts";
 import type { PricePoint } from "../types/tracker";
 import { fmt } from "../utils/priceUtils";
 
-type Props = TooltipProps<number, string>;
+interface Props {
+  active?: boolean;
+  payload?: { payload: PricePoint }[];
+}
 
 export default function ChartTooltip({ active, payload }: Props) {
   if (!active || !payload?.length) return null;

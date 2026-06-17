@@ -5,8 +5,9 @@ import ComparisonChart from "../components/ComparisonChart";
 
 export default function PriceComparison() {
   const {
+    groups, groupIdx, setGroupIdx,
     product, chartData, snapshots, savings, savingsVerdict,
-    range, setRange, loading,
+    range, setRange, loading, noGroups,
   } = useComparison();
 
   if (loading) {
@@ -17,10 +18,25 @@ export default function PriceComparison() {
     );
   }
 
+  if (noGroups) {
+    return (
+      <div className="pt-root" style={{ textAlign: "center", paddingTop: 60, color: "var(--mut)" }}>
+        <div style={{ fontSize: 32, marginBottom: 12 }}>📊</div>
+        <div style={{ fontSize: 15, marginBottom: 6 }}>Нет данных для сравнения</div>
+        <div style={{ fontSize: 13 }}>
+          Добавь товар с onliner.by или 21vek.by — система автоматически<br />
+          найдёт его на второй площадке и начнёт сравнивать цены.
+        </div>
+      </div>
+    );
+  }
+
   if (!snapshots.length) {
     return (
       <div className="pt-root" style={{ textAlign: "center", paddingTop: 60, color: "var(--mut)" }}>
-        Нет данных для сравнения.
+        <div style={{ fontSize: 13 }}>
+          Ждём первые цены от парсеров… Обычно занимает меньше минуты.
+        </div>
       </div>
     );
   }
@@ -32,20 +48,38 @@ export default function PriceComparison() {
           <h2 className="cmp-title">{product.title}</h2>
           <div className="cmp-sub">{product.sub} · сравнение цен по магазинам</div>
         </div>
-        <div className="pt-ranges" style={{ marginTop: 0 }}>
-          {RANGE_OPTIONS.map((r) => (
-            <button
-              key={r.k}
-              className={range === r.k ? "on" : ""}
-              onClick={() => setRange(r.k)}
-            >
-              {r.l}
-            </button>
-          ))}
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
+          {/* Group selector — shown only when 2+ groups */}
+          {groups.length > 1 && (
+            <div style={{ display: "flex", gap: 6 }}>
+              {groups.map((g, i) => (
+                <button
+                  key={g.groupId}
+                  className={groupIdx === i ? "on" : ""}
+                  onClick={() => setGroupIdx(i)}
+                  style={{ fontSize: 11, padding: "3px 8px" }}
+                  title={g.title}
+                >
+                  {g.title.length > 22 ? g.title.slice(0, 22) + "…" : g.title}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="pt-ranges" style={{ marginTop: 0 }}>
+            {RANGE_OPTIONS.map((r) => (
+              <button
+                key={r.k}
+                className={range === r.k ? "on" : ""}
+                onClick={() => setRange(r.k)}
+              >
+                {r.l}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* карточки магазинов */}
+      {/* Store cards */}
       <div className="cmp-cards">
         {snapshots
           .slice()
@@ -82,7 +116,7 @@ export default function PriceComparison() {
           })}
       </div>
 
-      {/* блок экономии */}
+      {/* Savings block */}
       {savings && (
         <div className="cmp-savings">
           <div className="cmp-savings-main">

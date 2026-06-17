@@ -1,12 +1,17 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using SmartPrice.Api.Application.Services;
 using SmartPrice.Api.Domain.Entities;
 using SmartPrice.Api.Domain.Enums;
+using SmartPrice.Api.Infrastructure.Kafka;
 using SmartPrice.Api.Infrastructure.Persistence;
 
 namespace SmartPrice.Api.Controllers;
 
-public sealed class ItemsController(AppDbContext db) : ApiControllerBase
+public sealed class ItemsController(
+    AppDbContext db,
+    KafkaProducer kafka,
+    ProductMatchingService matching) : ApiControllerBase
 {
     // GET /api/items
     [HttpGet]
@@ -16,7 +21,7 @@ public sealed class ItemsController(AppDbContext db) : ApiControllerBase
             .Where(x => x.IsActive)
             .Select(x => new
             {
-                x.Id, x.Title, x.Sub, x.Url, x.TargetPrice,
+                x.Id, x.Title, x.Sub, x.Url, x.TargetPrice, x.ProductGroupId,
                 store = x.Store.ToString().Replace("VekDvadtsetOdin", "21vek").ToLower(),
                 x.CreatedAt,
                 currentPrice = x.Snapshots
@@ -44,28 +49,46 @@ public sealed class ItemsController(AppDbContext db) : ApiControllerBase
     }
 
     // POST /api/items
+    // Saves the item, then auto-discovers the same product on the other store and tracks it too.
     [HttpPost]
     public async Task<IActionResult> Add([FromBody] AddItemRequest req)
     {
         var store = req.Url switch
         {
-            var u when u.Contains("21vek")  => StoreType.VekDvadtsetOdin,
-            var u when u.Contains("kufar")  => StoreType.Kufar,
-            _                               => StoreType.Onliner
+            var u when u.Contains("21vek")   => StoreType.VekDvadtsetOdin,
+            var u when u.Contains("onliner") => StoreType.Onliner,
+            _                                => StoreType.Onliner
         };
 
-        var item = new TrackedItem
-        {
-            Store       = store,
-            Title       = req.Title,
-            Sub         = req.Sub ?? string.Empty,
-            Url         = req.Url,
-            TargetPrice = req.TargetPrice
-        };
+        var groupId = Guid.NewGuid();
+        var original = CreateItem(req.Url, store, req.Title, req.Sub, req.TargetPrice, groupId);
 
-        db.TrackedItems.Add(item);
+        db.TrackedItems.Add(original);
         await db.SaveChangesAsync();
-        return CreatedAtAction(nameof(GetAll), new { id = item.Id }, item);
+        await DispatchParseRequest(original);
+
+        // Find the same product on the complementary store (5-second budget per search)
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var matchUrl = store == StoreType.VekDvadtsetOdin
+            ? await matching.FindOnOnlinerAsync(req.Title, cts.Token)
+            : await matching.FindOn21vekAsync(req.Title, cts.Token);
+
+        TrackedItem? linked = null;
+        if (matchUrl is not null)
+        {
+            var matchStore = matchUrl.Contains("21vek") ? StoreType.VekDvadtsetOdin : StoreType.Onliner;
+            linked = CreateItem(matchUrl, matchStore, req.Title, req.Sub, req.TargetPrice, groupId);
+            db.TrackedItems.Add(linked);
+            await db.SaveChangesAsync();
+            await DispatchParseRequest(linked);
+        }
+
+        return CreatedAtAction(nameof(GetAll), new { id = original.Id }, new
+        {
+            original = original.Id,
+            linked   = linked?.Id,
+            groupId
+        });
     }
 
     // DELETE /api/items/{id}
@@ -77,6 +100,33 @@ public sealed class ItemsController(AppDbContext db) : ApiControllerBase
         item.IsActive = false;
         await db.SaveChangesAsync();
         return NoContent();
+    }
+
+    private static TrackedItem CreateItem(
+        string url, StoreType store, string title, string? sub, decimal targetPrice, Guid groupId) =>
+        new()
+        {
+            Store          = store,
+            Title          = title,
+            Sub            = sub ?? string.Empty,
+            Url            = url,
+            TargetPrice    = targetPrice,
+            ProductGroupId = groupId
+        };
+
+    private async Task DispatchParseRequest(TrackedItem item)
+    {
+        var storeName = item.Store switch
+        {
+            StoreType.VekDvadtsetOdin => "21vek",
+            StoreType.Onliner         => "onliner",
+            _                         => item.Store.ToString().ToLower()
+        };
+
+        await kafka.PublishAsync(
+            KafkaTopics.ParseRequests,
+            item.Id.ToString(),
+            new ParseRequest(item.Id, item.Url, storeName));
     }
 }
 

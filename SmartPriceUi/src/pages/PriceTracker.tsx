@@ -12,6 +12,7 @@ export default function PriceTracker() {
     items, active, view, stats, history,
     range, setRange,
     link, setLink,
+    title, setTitle,
     parse, track,
     loading, historyLoading,
     activeId, setActiveId,
@@ -43,13 +44,24 @@ export default function PriceTracker() {
         </div>
         <div className={`pt-add ${parse ? "busy" : ""}`}>
           <span className="pt-add-icon">⌕</span>
-          <input
-            value={link}
-            onChange={(e) => setLink(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && track()}
-            placeholder="Вставь ссылку на товар: onliner.by / 21vek.by / kufar.by"
-          />
-          <button onClick={track} disabled={!!parse}>Отслеживать</button>
+          <div style={{ display: "flex", flexDirection: "column", flex: 1, gap: 4 }}>
+            <input
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && !title.trim() && track()}
+              placeholder="Ссылка: onliner.by / 21vek.by / kufar.by"
+              disabled={!!parse}
+            />
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && track()}
+              placeholder="Название товара (например: Apple iPhone 17 Pro Max 256GB)"
+              disabled={!!parse}
+              style={{ fontSize: 12 }}
+            />
+          </div>
+          <button onClick={track} disabled={!!parse || !link.trim()}>Отслеживать</button>
         </div>
       </header>
 

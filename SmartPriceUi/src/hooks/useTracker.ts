@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DAY, STORES } from "../constants/stores";
 import type { StoreKey, TrackedItem, ParseState } from "../types/tracker";
-import { calcHistory, calcStats, fmt } from "../utils/priceUtils";
+import { calcHistory, calcStats } from "../utils/priceUtils";
 import { itemsApi, type ApiItem } from "../api/apiClient";
 import { startHub, subscribeToItem, unsubscribeFromItem } from "../api/signalrClient";
 
-// Map API response → internal TrackedItem shape
 function mapItem(api: ApiItem): TrackedItem {
   return {
     id:           api.id,
@@ -19,12 +18,23 @@ function mapItem(api: ApiItem): TrackedItem {
   };
 }
 
+function deriveTitle(url: string): string {
+  try {
+    const path = new URL(url.startsWith("http") ? url : `https://${url}`).pathname;
+    const slug = path.split("/").filter(Boolean).pop() ?? "";
+    return slug.replace(/[_-]+/g, " ").replace(/\.\w+$/, "").trim();
+  } catch {
+    return url;
+  }
+}
+
 export function useTracker() {
-  const [items, setItems]     = useState<TrackedItem[]>([]);
-  const [activeId, setActiveId] = useState<number | null>(null);
-  const [range, setRange]     = useState<number>(90);
-  const [link, setLink]       = useState<string>("");
-  const [parse, setParse]     = useState<ParseState | null>(null);
+  const [items, setItems]         = useState<TrackedItem[]>([]);
+  const [activeId, setActiveId]   = useState<number | null>(null);
+  const [range, setRange]         = useState<number>(90);
+  const [link, setLink]           = useState<string>("");
+  const [title, setTitle]         = useState<string>("");
+  const [parse, setParse]         = useState<ParseState | null>(null);
   const [loading, setLoading]               = useState(true);
   const [historyLoading, setHistoryLoading] = useState(false);
 
@@ -89,10 +99,10 @@ export function useTracker() {
     return active.series.filter((d) => d.t >= Date.now() - range * DAY);
   }, [active?.series, range]);
 
-  const stats = useMemo(() => (view.length ? calcStats(view) : null), [view]);
+  const stats   = useMemo(() => (view.length ? calcStats(view) : null), [view]);
   const history = useMemo(() => (active ? calcHistory(active.series) : []), [active?.series]);
 
-  // ── Optimistic "track" with parse animation ───────────────────────────
+  // ── Track a new URL ───────────────────────────────────────────────────
   const track = useCallback(() => {
     if (!link.trim()) return;
 
@@ -102,10 +112,12 @@ export function useTracker() {
       ? "kufar"
       : "onliner";
 
+    const resolvedTitle = title.trim() || deriveTitle(link);
+
     const steps = [
       `Подключаемся к ${STORES[key].name}…`,
       "Нашли карточку товара…",
-      "Считываем цену и наличие…",
+      "Ищем цену на других площадках…",
     ];
 
     let step = 0;
@@ -118,25 +130,32 @@ export function useTracker() {
       } else {
         clearInterval(tick);
         try {
-          const created = await itemsApi.add({
+          const res = await itemsApi.add({
             url:         link,
-            title:       "Новый отслеживаемый товар",
-            sub:         "только что добавлен",
+            title:       resolvedTitle,
+            sub:         "",
             targetPrice: 0,
           });
-          const newItem = mapItem(created);
-          setParse({ step: 3, text: `Готово · товар добавлен` });
-          setItems((prev) => [newItem, ...prev]);
-          setActiveId(newItem.id);
+
+          const statusText = res.linked
+            ? `Нашли на 2 площадках · парсинг запущен`
+            : `Добавлено · парсинг запущен`;
+          setParse({ step: 3, text: statusText });
+
+          // Full refresh to show original + any auto-linked items
+          const fresh = await itemsApi.getAll();
+          setItems(fresh.map(mapItem));
+          setActiveId(res.original);
           setLink("");
-          setTimeout(() => setParse(null), 1600);
+          setTitle("");
+          setTimeout(() => setParse(null), 2000);
         } catch {
           setParse({ step: 3, text: "Ошибка при добавлении" });
           setTimeout(() => setParse(null), 2000);
         }
       }
     }, 750);
-  }, [link]);
+  }, [link, title]);
 
   const removeItem = useCallback(async (id: number) => {
     await itemsApi.remove(id);
@@ -148,6 +167,7 @@ export function useTracker() {
     items, active, view, stats, history,
     range, setRange,
     link, setLink,
+    title, setTitle,
     parse, track,
     loading, historyLoading,
     activeId, setActiveId,

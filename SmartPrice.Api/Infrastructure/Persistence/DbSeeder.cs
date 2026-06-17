@@ -9,7 +9,9 @@ public static class DbSeeder
 
     public static async Task SeedAsync(AppDbContext db)
     {
-        if (db.TrackedItems.Any()) return; // уже засеяно
+        // Seeding disabled — real parsers populate data
+        await Task.CompletedTask;
+        return;
 
         var items = new List<TrackedItem>
         {

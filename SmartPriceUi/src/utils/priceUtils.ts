@@ -7,22 +7,6 @@ export const fmt = (n: number): string =>
 export const fmtDate = (t: number): string =>
   new Date(t).toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
 
-export function makeSeries(seed: number, start: number, days: number): PricePoint[] {
-  let s = seed >>> 0;
-  const rng = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
-  const out: PricePoint[] = [];
-  let price = start;
-  const now = Date.now();
-  for (let i = days; i >= 0; i--) {
-    if (rng() < 0.07)       price *= 1 - (0.03 + rng() * 0.09);
-    else if (rng() < 0.04)  price *= 1 + (0.02 + rng() * 0.05);
-    else                    price += (rng() - 0.5) * start * 0.008;
-    price = Math.min(Math.max(price, start * 0.62), start * 1.08);
-    out.push({ t: now - i * DAY, price: Math.round(price / 10) * 10 });
-  }
-  return out;
-}
-
 export function calcStats(series: PricePoint[]): PriceStats {
   const prices = series.map((d) => d.price);
   const current = prices[prices.length - 1];
